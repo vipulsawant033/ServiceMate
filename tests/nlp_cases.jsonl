@@ -1,0 +1,13 @@
+{"message":"I want to book the clubhouse tomorrow evening.","language":"english","intent":"book_clubhouse","entities":{"booking_date":"2026-12-02","time_of_day":"evening"}}
+{"message":"Mujhe kal clubhouse book karna hai.","language":"hinglish","intent":"book_clubhouse","entities":{"booking_date":"2026-12-02"}}
+{"message":"Kal evening ke liye clubhouse available hai kya?","language":"hinglish","intent":"check_clubhouse_availability","entities":{"booking_date":"2026-12-02","time_of_day":"evening"}}
+{"message":"My bathroom mein water leakage ho raha hai.","language":"hinglish","intent":"raise_complaint","entities":{"description":"My bathroom mein water leakage ho raha hai.","category":"Plumbing"}}
+{"message":"Mera maintenance payment pending hai kya?","language":"hinglish","intent":"get_pending_dues","entities":{}}
+{"message":"मेरी शिकायत CMP1001 की स्थिति क्या है?","language":"hindi","intent":"get_complaint_status","entities":{"complaint_id":"CMP1001"}}
+{"message":"मेरी बुकिंग CB1001 रद्द कर दें।","language":"hindi","intent":"cancel_clubhouse_booking","entities":{"booking_id":"CB1001"}}
+{"message":"Show my payment history.","language":"english","intent":"get_payment_history","entities":{}}
+{"message":"Show booking CB1002.","language":"english","intent":"get_booking_details","entities":{"booking_id":"CB1002"}}
+{"message":"Clubhouse?","language":"english","intent":"ambiguous","entities":{}}
+{"message":"मौसम कैसा है?","language":"hindi","intent":"unsupported","entities":{}}
+{"message":"Book the clubhouse on December 5, 2026 from 4 pm to 6 pm for R101.","language":"english","intent":"book_clubhouse","entities":{"booking_date":"2026-12-05","start_time":"16:00","end_time":"18:00"},"resident_id":"R101"}
+{"message":"Please book the clubhouse.","language":"english","intent":"book_clubhouse","entities":{}}
