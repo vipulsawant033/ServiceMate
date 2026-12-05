@@ -1,7 +1,8 @@
 
 from database.db import get_connection, initialize_database
 
-def seed_database():
+def seed_database() -> None:
+    """Insert synthetic residents, bookings, complaints, and payment records."""
 
     residents = [
         ("R101", "Aarav Sharma", "A-101", "9000000001"),

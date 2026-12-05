@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_ROOT / "servicemate.db"
 
-def get_connection():
+def get_connection() -> sqlite3.Connection:
     """Create a database connection."""
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -14,7 +14,7 @@ def get_connection():
     return connection
 
 
-def initialize_database():
+def initialize_database() -> None:
     """Create all database tables."""
     schema_path = Path(__file__).with_name("schema.sql")
 
@@ -25,7 +25,7 @@ def initialize_database():
     print("ServiceMate database initialized successfully.")
 
 
-def test_connection():
+def test_connection() -> None:
     """Check whether the database is accessible."""
     with get_connection() as connection:
         result = connection.execute(

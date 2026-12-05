@@ -1,41 +1,29 @@
 
-from database.db import get_connection
+from database import db
+from database.db import get_connection, initialize_database
+from database.seed import seed_database
 
-def test_database():
 
+def test_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "test_servicemate.db")
+    initialize_database()
+    seed_database()
     with get_connection() as connection:
-
-        tables = connection.execute("""
+        tables = connection.execute(
+            """
             SELECT name FROM sqlite_master
             WHERE type = 'table'
             ORDER BY name
-        """).fetchall()
+            """
+        ).fetchall()
+        residents = connection.execute(
+            "SELECT COUNT(*) FROM residents"
+        ).fetchone()[0]
+        pending_payments = connection.execute(
+            "SELECT COUNT(*) FROM payments WHERE payment_status = 'pending'"
+        ).fetchone()[0]
 
-        print("\nDATABASE TABLES:")
-        for table in tables:
-            print("-", table["name"])
-
-        print("\nRESIDENT RECORDS:")
-
-        residents = connection.execute("""
-            SELECT resident_id, name, flat_number
-            FROM residents
-        """).fetchall()
-
-        for resident in residents:
-            print(dict(resident))
-
-        print("\nPENDING PAYMENTS:")
-
-        payments = connection.execute("""
-            SELECT resident_id, amount, payment_status
-            FROM payments
-            WHERE payment_status = 'pending'
-        """).fetchall()
-
-        for payment in payments:
-            print(dict(payment))
-
-
-if __name__ == "__main__":
-    test_database()
+    table_names = {table["name"] for table in tables}
+    assert {"residents", "bookings", "complaints", "payments"} <= table_names
+    assert residents == 5
+    assert pending_payments == 2
