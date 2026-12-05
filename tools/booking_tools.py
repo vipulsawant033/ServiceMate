@@ -23,11 +23,14 @@ def check_clubhouse_availability(
     booking_date: str,
     start_time: str | None = None,
     end_time: str | None = None,
+    time_of_day: str | None = None,
 ) -> Result:
     """Check a requested slot or list confirmed bookings for a date."""
     try:
         resident = validate_resident_id(resident_id)
         date_text = validate_booking_date(booking_date)
+        if time_of_day is not None:
+            time_of_day = required_text(time_of_day, "time_of_day", max_length=2000)
         if (start_time is None) != (end_time is None):
             raise ValueError("Both start_time and end_time must be provided together.")
         interval = None
@@ -49,9 +52,16 @@ def check_clubhouse_availability(
                     (date_text,),
                 ).fetchall()
                 booked_slots = [dict(row) for row in rows]
+                schedule = {"booking_date": date_text, "booked_slots": booked_slots}
+                if time_of_day is not None:
+                    schedule["requested_time_of_day"] = time_of_day
+                    return success(
+                        "Showing the full day's bookings. Supply start and end times to check a specific slot.",
+                        schedule,
+                    )
                 return success(
                     "Confirmed bookings for the date retrieved.",
-                    {"booking_date": date_text, "booked_slots": booked_slots},
+                    schedule,
                 )
             start, end = interval
             overlap = connection.execute(

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -6,6 +7,7 @@ import pytest
 
 from database import db
 from database.seed import seed_database
+from llm import client, parse_intent
 from tools import execute_tool
 from tools._common import INDIA_TIMEZONE, validate_booking_date
 from tools.booking_tools import (
@@ -224,7 +226,8 @@ def test_unknown_resident_is_rejected(initialized_database):
 
 def test_complaint_creation_and_status_are_resident_scoped(initialized_database):
     created = raise_complaint(
-        "R101", "Plumbing", "Kitchen tap is leaking", priority="high"
+        "R101", "Plumbing", "Kitchen tap is leaking", priority="high",
+        confirmed=True, request_id="report-1",
     )
     assert created["success"] is True
     complaint_id = created["data"]["complaint_id"]
@@ -243,9 +246,61 @@ def test_complaint_validates_priority_and_resident(initialized_database):
     assert invalid_priority["success"] is False
     assert invalid_priority["error"] == "validation_error"
 
-    unknown_resident = raise_complaint("unknown", "Other", "Issue")
+    unknown_resident = raise_complaint("unknown", "Other", "Issue", confirmed=True, request_id="report-1")
     assert unknown_resident["success"] is False
     assert unknown_resident["error"] == "resident_not_found"
+
+
+def test_complaint_confirmation_and_concurrent_retries(initialized_database, monkeypatch):
+    args = {"category": "Plumbing", "description": "Tap drips"}
+    extraction = {"intent": "raise_complaint", "language": "english", "entities": args}
+    monkeypatch.setattr(client, "complete", lambda _: (json.dumps(extraction), None))
+    parsed = parse_intent("Report a dripping tap", {"resident_id": "R101"})
+    assert parsed.next_action == "confirm" and parsed.requires_confirmation
+    assert execute_tool(parsed.intent, args, "R101")["error"] == "confirmation_required"
+    assert execute_tool(parsed.intent, {**args, "confirmed": True}, "R101")["error"] == "validation_error"
+    with db.get_connection() as connection:
+        assert connection.execute("SELECT count(*) FROM complaints WHERE description = 'Tap drips'").fetchone()[0] == 0
+
+    confirmed = {**args, "confirmed": True, "request_id": "turn-1"}
+    def file_report(resident):
+        return execute_tool(parsed.intent, confirmed, resident)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, retry = executor.map(file_report, ["R101", "R101"])
+    assert first["success"] and retry["success"]
+    assert first["data"] == retry["data"]
+    other = file_report("R102")
+    assert other["data"]["complaint_id"] != first["data"]["complaint_id"]
+    changed = execute_tool(parsed.intent, {**confirmed, "description": "Another leak"}, "R101")
+    assert changed["error"] == "request_conflict"
+
+
+def test_same_day_booking_uses_india_local_time(initialized_database, monkeypatch):
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 8, 12, 30, tzinfo=INDIA_TIMEZONE).astimezone(tz)
+
+    monkeypatch.setattr("tools._common.datetime", FixedClock)
+    for start, end in [("10:00", "11:00"), ("12:00", "13:00")]:
+        assert book_clubhouse("R101", "2027-01-08", start, end, True)["error"] == "validation_error"
+    assert book_clubhouse("R101", "2027-01-08", "12:31", "13:00", True)["success"]
+
+
+def test_hinglish_availability_reaches_day_schedule(initialized_database, monkeypatch):
+    date = future_booking_date()
+    entities = {"booking_date": date, "time_of_day": "evening"}
+    extraction = {"intent": "check_clubhouse_availability", "language": "hinglish", "entities": entities}
+    monkeypatch.setattr(client, "complete", lambda _: (json.dumps(extraction), None))
+    assert book_clubhouse("R101", date, "09:00", "10:00", True)["success"]
+    parsed = parse_intent("Kal evening ke liye clubhouse available hai kya?", {"resident_id": "R101"})
+    assert parsed.next_action == "route"
+    args = parsed.entities.model_dump(mode="json", exclude_none=True)
+    schedule = execute_tool(parsed.intent, args, "R101")
+    assert schedule["success"]
+    assert schedule["data"] == {"booking_date": date, "requested_time_of_day": "evening",
+                                "booked_slots": [{"start_time": "09:00", "end_time": "10:00"}]}
 
 
 def test_dues_history_and_resident_details_are_scoped(initialized_database):

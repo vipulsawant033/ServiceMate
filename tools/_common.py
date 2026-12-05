@@ -88,6 +88,9 @@ def validate_booking_interval(
     end = validate_time(end_time, "end_time")
     if end <= start:
         raise ValueError("end_time must be later than start_time.")
+    begins_at = datetime.fromisoformat(f"{date_text}T{start}").replace(tzinfo=INDIA_TIMEZONE)
+    if begins_at < datetime.now(INDIA_TIMEZONE):
+        raise ValueError("The requested slot has already started.")
     return date_text, start, end
 
 

@@ -1,5 +1,6 @@
 """Validated maintenance complaint operations."""
 
+import json
 import sqlite3
 import uuid
 
@@ -16,6 +17,8 @@ from tools._common import (
 )
 
 VALID_PRIORITIES = {"low", "medium", "high"}
+# Stable namespace for complaint IDs derived from resident-scoped request IDs.
+COMPLAINT_NAMESPACE = uuid.UUID("4e04d83e-fdda-49f9-969d-59e9491e02de")
 
 
 def raise_complaint(
@@ -23,8 +26,11 @@ def raise_complaint(
     category: str,
     description: str,
     priority: str = "medium",
+    *,
+    confirmed: bool = False,
+    request_id: str | None = None,
 ) -> Result:
-    """Create a complaint for the authenticated resident."""
+    """File one confirmed complaint per resident and caller-issued request ID."""
     try:
         resident = validate_resident_id(resident_id)
         complaint_category = required_text(category, "category", max_length=100)
@@ -36,10 +42,26 @@ def raise_complaint(
         ).lower()
         if complaint_priority not in VALID_PRIORITIES:
             raise ValueError("priority must be low, medium, or high.")
-        complaint_id = f"CMP{uuid.uuid4().hex.upper()}"
+        if confirmed is not True:
+            return failure("Confirm before filing the complaint.", "confirmation_required")
+        key = required_text(request_id, "request_id", max_length=100)
+        name = json.dumps([resident, key], separators=(",", ":"))
+        complaint_id = f"CMP{uuid.uuid5(COMPLAINT_NAMESPACE, name).hex.upper()}"
         with database_connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             if not resident_exists(connection, resident):
                 return failure("Resident not found.", "resident_not_found")
+            existing = connection.execute(
+                """SELECT complaint_id, category, description, priority, status
+                   FROM complaints WHERE complaint_id = ? AND resident_id = ?""",
+                (complaint_id, resident),
+            ).fetchone()
+            if existing is not None:
+                if (existing["category"], existing["description"], existing["priority"]) != (
+                    complaint_category, complaint_description, complaint_priority
+                ):
+                    return failure("Request ID already used for different details.", "request_conflict")
+                return success("This complaint was already filed.", dict(existing))
             connection.execute(
                 """
                 INSERT INTO complaints

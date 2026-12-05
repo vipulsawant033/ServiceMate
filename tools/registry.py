@@ -34,7 +34,7 @@ _TOOL_ALLOWLIST: dict[str, ToolSpec] = {
     "check_clubhouse_availability": ToolSpec(
         check_clubhouse_availability,
         frozenset({"booking_date"}),
-        frozenset({"start_time", "end_time"}),
+        frozenset({"start_time", "end_time", "time_of_day"}),
     ),
     "book_clubhouse": ToolSpec(
         book_clubhouse,
@@ -50,7 +50,7 @@ _TOOL_ALLOWLIST: dict[str, ToolSpec] = {
     "raise_complaint": ToolSpec(
         raise_complaint,
         frozenset({"category", "description"}),
-        frozenset({"priority"}),
+        frozenset({"priority", "confirmed", "request_id"}),
     ),
     "get_complaint_status": ToolSpec(
         get_complaint_status, frozenset({"complaint_id"})
