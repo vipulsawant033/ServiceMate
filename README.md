@@ -32,7 +32,7 @@ The result includes intent, language, resident ID, entities, missing fields,
 optional confidence and token usage. The agent can branch on `next_action`:
 
 - `clarify` shows the clarification question, including for incomplete time slots.
-- `confirm` asks the resident to confirm a complete booking or cancellation.
+- `confirm` asks the resident to confirm a complete booking, cancellation or complaint.
 - `route` identifies a request ready for the corresponding backend tool.
 - `unsupported` indicates a request outside the helpdesk's scope.
 
@@ -58,3 +58,34 @@ and total tokens where reported. Exact matching can penalize equivalent
 complaint descriptions. Provider failures count as unsuccessful cases.
 The live run stopped before inference because provider credentials were
 unavailable, so live quality, latency and token usage remain unmeasured.
+
+## Database backend tools
+
+The `tools` package provides resident-scoped operations for clubhouse bookings,
+maintenance complaints, dues, payment history and resident details. Each
+operation returns a dictionary with `success`, `message`, `data` and `error`.
+Pass the authenticated resident ID from the application context; do not use an
+ID supplied only by the language model. Booking and cancellation also require
+`confirmed=True` after the resident confirms the action.
+
+```python
+from tools import book_clubhouse, get_pending_dues
+
+booking = book_clubhouse(
+    "R101", "2027-01-05", "16:00", "18:00", confirmed=True
+)
+dues = get_pending_dues("R101")
+```
+
+Run the backend and intent-parser tests with `python -m pytest -q`.
+
+For complaints, keep one application-generated `request_id` per pending
+report in conversation state. After the resident confirms, pass
+`confirmed=True` and that ID to `raise_complaint`. Reuse the ID on retries,
+including after restart. The tool returns the existing complaint for the same
+resident and details. A new report gets a new ID, even for the same issue.
+
+Booking and exact availability checks compare the slot start with India local
+time. A vague availability request such as “kal evening” returns that date’s
+full schedule. The agent can show the booked times and ask for an exact
+interval before reporting whether a particular slot is free.

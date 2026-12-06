@@ -54,7 +54,7 @@ def parse_intent(message: str, context: dict | None = None) -> ParsedIntent:
     resident = extracted.resident_id or context.get("resident_id")
     values = {**extracted.entities.model_dump(), "resident_id": resident}
     missing = [field for field in REQUIRED.get(extracted.intent, ()) if not values[field]]
-    confirm = extracted.intent in {"book_clubhouse", "cancel_clubhouse_booking"}
+    confirm = extracted.intent in {"book_clubhouse", "cancel_clubhouse_booking", "raise_complaint"}
     question = extracted.clarification_question
     if extracted.intent == "unsupported":
         action, question = "unsupported", None
