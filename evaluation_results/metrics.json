@@ -1,0 +1,14 @@
+{
+    "total_test_cases": 16,
+    "successful_calls": 16,
+    "failed_calls": 0,
+    "correct_predictions": 16,
+    "incorrect_predictions": 0,
+    "intent_accuracy_percent": 100.0,
+    "average_latency_seconds": 6.338,
+    "language_wise_accuracy": {
+        "English": 100.0,
+        "Hindi": 100.0,
+        "Hinglish": 100.0
+    }
+}
