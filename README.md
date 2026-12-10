@@ -21,6 +21,10 @@ suite, including real Streamlit entry-point tests with synthetic data and
 simulated model responses.
 
 The agent retains a partial request and the latest eight turns for follow-ups.
+Before dispatch, it selects arguments from the registered tool's contract.
+Booking dates and times can remain in conversation context while a cancellation
+uses only its booking ID and explicit confirmation. Saved pending actions from
+earlier app versions are filtered again when confirmed.
 It retrieves up to ten resident-scoped preferences. Ask “Remember that I prefer
 evening slots” and confirm to save a preference. “What do you remember about me?”
 shows preference IDs. Ask to update or forget a preference by ID, then confirm.
