@@ -1,6 +1,8 @@
 
 """ServiceMate - Streamlit interface for the apartment society helpdesk."""
 
+import sqlite3
+
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -33,7 +35,10 @@ st.divider()
 @st.cache_data(ttl=30)
 def get_residents():
     """Fetch residents through the database repository."""
-    return list_residents()
+    try:
+        return list_residents()
+    except sqlite3.Error:
+        return []
 
 
 def load_conversation(resident_id):
@@ -98,6 +103,16 @@ def display_response_data(data):
                 st.write(item)
 
     elif isinstance(data, dict):
+
+        if "booked_slots" in data:
+            st.write(f"**Booking date:** {data['booking_date']}")
+            if data["booked_slots"]:
+                st.dataframe(data["booked_slots"], hide_index=True)
+            else:
+                st.info("There are no confirmed bookings for this date.")
+            if data.get("requested_time_of_day"):
+                st.info("Please provide start and end times to check a specific slot.")
+            return
 
         important_fields = [
             "booking_id",
@@ -322,6 +337,9 @@ if user_message and user_message.strip():
             "message",
             "Sorry, I could not process your request.",
         )
+
+        if response.get("reset_history"):
+            st.session_state.messages = []
 
         # Store the complete response for UI rendering.
         st.session_state.messages.append(

@@ -9,6 +9,7 @@ Intent = Literal[
     "check_clubhouse_availability", "book_clubhouse", "cancel_clubhouse_booking",
     "get_booking_details", "raise_complaint", "get_complaint_status",
     "get_pending_dues", "get_payment_history", "ambiguous", "unsupported",
+    "save_memory", "update_memory", "delete_memory", "recall_memory",
 ]
 Language = Literal["english", "hindi", "hinglish"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
@@ -28,6 +29,9 @@ class Entities(Contract):
     complaint_id: Text | None = None
     category: Text | None = None
     description: Text | None = None
+    priority: Literal["low", "medium", "high"] | None = None
+    fact: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None = None
+    memory_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_interval(self):
