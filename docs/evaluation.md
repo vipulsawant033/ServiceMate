@@ -1,57 +1,81 @@
-# ServiceMate – Evaluation Report
+# Evaluation and integration verification
 
-## 1. Objective
-Evaluate multilingual intent classification, conversational agent orchestration, database tool integration, confirmation handling, and error handling.
+## Offline verification
 
-## 2. Multilingual Intent Evaluation
+On December 10, 2026, `python -m pytest -q` passed all 99 tests in 11.57 seconds
+on Python 3.12.7. The live runner's `--dry-run` also completed successfully.
+No API key or model was configured for a fresh live comparison.
 
-- Total test cases: 16
-- Successful parser calls: 16
-- Correct predictions: 16
-- Incorrect predictions: 0
-- Intent classification accuracy: 100%
-- Average latency: 6.338 seconds
+Run `python -m pytest -q` after installing `requirements.txt`. The suite includes
+real Pydantic date parsing through agent confirmation and SQLite, follow-up
+entity merging, resident-scoped memory consent/update/delete, pending-state
+restart, failed-tool recovery, and Streamlit schedule rendering.
 
-### Language-wise results
+Only model responses are simulated in these regression tests. Their pass rate
+measures code behavior and does not establish live model accuracy.
 
-| Language | Accuracy |
-|---|---:|
-| English | 100% |
-| Hindi | 100% |
-| Hinglish | 100% |
+## Live prompt and model comparisons
 
-These results are based on the 16 test cases in the evaluation dataset and should not be interpreted as a guarantee of production accuracy.
+The fixed NLP workload has 48 cases. It includes 16 English/Hinglish pairs
+with matched intent/entity labels. Twenty cases are labeled Hinglish, exceeding
+30% of the workload. Hard-case categories include missing details, multiple
+requests, ambiguous requests and unsupported requests. All dates are evaluated
+against January 1, 2027. Integrated workflow tests live in the automated suite.
 
-## 3. Integration Testing
+Set the provider key in `.env` and choose two model identifiers supported by
+that provider. The runner loads the environment file automatically.
 
-The initial integration test suite completed with 9 passed tests.
+```powershell
+python -m evaluation.run_evaluation --dry-run
+python -m evaluation.run_evaluation --models MODEL_A MODEL_B --prompts zero_shot few_shot --repeats 3
+```
 
-The complete existing project test suite completed with 82 passed tests and 0 failures.
+Replace MODEL_A and MODEL_B with actual identifiers. For models that accept
+temperature, add `--temperatures 0 0.5`. Unsupported settings are recorded as
+failures. Each matrix cell uses the same sequential workload, with batch size 1.
+The zero-shot prompt defines the schema, scope and context behavior. Few-shot
+adds examples for multilingual requests, missing details and preference recall.
 
-Coverage includes:
-- Agent orchestration
-- Payment dues and history
-- Clubhouse availability
-- Booking confirmation and rejection
-- Complaint confirmation
-- Input validation
-- Resident identity validation
-- Clarification handling
-- Database operations
-- Intent parser validation
-- Memory isolation
+Each run creates a new directory under `evaluation_results/` containing:
 
-## 4. Test Isolation
+- `manifest.json` with the model, strategy, temperature, reference date,
+  dependency versions, commit, workload hash and prompt-source hash.
+- `calls.jsonl` with append-only LLM attempt metadata, token usage when available
+  and case IDs. Request text and resident details are excluded.
+- `results.jsonl` with append-only synthetic case outputs and timing.
+- `evaluation_results.csv` and `metrics.json` derived from those results.
 
-Integration tests use temporary SQLite databases. NLP responses are mocked in agent integration tests to avoid external API calls and make the tests reproducible.
+Preserve the original JSONL files for submission. Optional application-wide
+call metadata can be enabled with `SERVICEMATE_LOG_PATH`. Each executed backend
+tool is recorded with its name, latency and outcome, without its arguments.
 
-## 5. Limitations
+## Metric definitions
 
-- The multilingual evaluation dataset contains 16 test cases.
-- Intent accuracy does not measure the correctness of every database operation.
-- Average latency depends on the configured LLM provider and network conditions.
-- Production-scale performance and cost evaluation remain future work.
+Intent accuracy counts every attempted case in its denominator. Failed calls
+are incorrect predictions. Language and hard-case breakdowns use the same rule.
+Schema validity is the share that returned a validated parser object.
 
-## 6. Conclusion
+Entity precision and recall use exact key/value matches for paired cases with
+entity annotations. Equivalent vague-time wording can be penalized. Correct
+intent alone does not prove that clarification, authorization or database state
+is correct, which is why workflow tests are also required.
 
-ServiceMate successfully completed the initial multilingual intent evaluation and the existing automated test suite. The results demonstrate working integration between the conversational agent, database tools, and confirmation workflows.
+Latency is measured end-to-end with perf_counter and includes rate-limit
+retries. Token totals are reported only where the provider supplies usage.
+Input and output tokens are retained in call metadata. Use the actual chosen
+model's dated per-token prices to calculate monetary cost. Paired-language
+summaries compare accuracy, measured latency and token totals over the matched
+workload.
+
+## Evidence limits
+
+The CSV and metrics at the root of `evaluation_results/` are the team's earlier
+16-case run from before these integration fixes. They are retained as historical
+evidence. Their 100% intent classification result does not validate this branch.
+
+Live comparisons need configured provider credentials and actual model IDs.
+The dry run and automated tests exercise configuration, evidence persistence
+and metric calculations. New live accuracy, prompt-improvement effects,
+generation-setting effects, optimisation savings and monthly costs must come
+from fresh runs. The team report still needs orchestration and memory baseline
+comparisons, response-quality assessment and Prayogshala screenshots.
