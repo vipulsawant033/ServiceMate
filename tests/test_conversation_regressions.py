@@ -12,7 +12,7 @@ from database import db
 from database.seed import seed_database
 from llm import client
 from memory.long_term import retrieve_memory
-from memory.short_term import get_state
+from memory.short_term import get_state, save_state
 
 
 @pytest.fixture
@@ -151,3 +151,29 @@ def test_timed_out_write_is_not_resubmitted_on_yes(conversation, monkeypatch):
     assert react_agent.process_message("yes", "R101")["status"] == "error"
     assert react_agent.process_message("yes", "R101")["status"] == "error"
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("legacy_pending", [False, True])
+def test_cancellation_discards_booking_context(conversation, monkeypatch, legacy_pending):
+    entities = {"booking_id": "CB1001", "booking_date": "2026-12-05",
+                "start_time": "16:00", "end_time": "18:00", "time_of_day": "evening"}
+    if legacy_pending:
+        save_state("R101", {"pending_confirmation": {
+            "tool_name": "cancel_clubhouse_booking", "arguments": entities}})
+    else:
+        model_reply(monkeypatch, "cancel_clubhouse_booking", entities)
+        pending = react_agent.process_message("Cancel that booking", "R101")
+        assert pending["status"] == "pending_confirmation"
+        assert pending["data"] == {"booking_id": "CB1001"}
+    confirmed = react_agent.process_message("yes", "R101")
+    assert confirmed["status"] == "success"
+    with db.get_connection() as connection:
+        status = connection.execute("SELECT status FROM bookings WHERE booking_id = 'CB1001'").fetchone()[0]
+    assert status == "cancelled"
+
+
+def test_dues_ignores_unrelated_booking_entities(conversation, monkeypatch):
+    model_reply(monkeypatch, "get_pending_dues", {"booking_date": "2030-01-20", "booking_id": "CB1001"})
+    result = react_agent.process_message("Now show my dues", "R101")
+    assert result["status"] == "success"
+    assert result["data"][0]["payment_id"] == "PAY1001"

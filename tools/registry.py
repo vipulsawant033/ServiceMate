@@ -97,6 +97,13 @@ def _contains_identity_field(value: Any) -> bool:
     return False
 
 
+def select_tool_arguments(tool_name: str, entities: dict[str, Any]) -> dict[str, Any]:
+    """Select the registered tool's fields from a broader NLP extraction."""
+    spec = _TOOL_ALLOWLIST[tool_name]
+    accepted = spec.required_arguments | spec.optional_arguments
+    return {name: value for name, value in entities.items() if name in accepted}
+
+
 def execute_tool(
     tool_name: str,
     arguments: dict[str, Any],

@@ -10,6 +10,7 @@ from memory.short_term import append_turn, get_state, save_state
 from memory.long_term import create_memory, update_memory, delete_memory, retrieve_memory
 from .executor import execute_registered_tool
 from telemetry import record_call
+from tools.registry import select_tool_arguments
 
 INTENT_TO_TOOL = {
     "check_clubhouse_availability": "check_clubhouse_availability",
@@ -96,9 +97,7 @@ def _process_message(message: str, resident_id: str) -> dict[str, Any]:
 
     tool_name = INTENT_TO_TOOL.get(intent, intent)
     state.pop("pending_request", None)
-    arguments = {key: value for key, value in entities.items() if key != "resident_id"}
-    if intent == "book_clubhouse":
-        arguments.pop("time_of_day", None)
+    arguments = entities if intent in MEMORY_ACTIONS else select_tool_arguments(tool_name, entities)
     if intent in {"book_clubhouse", "cancel_clubhouse_booking", "raise_complaint"} | MEMORY_ACTIONS:
         if intent == "raise_complaint":
             arguments["request_id"] = state.get("complaint_request_id") or str(uuid.uuid4())
@@ -128,7 +127,9 @@ def _execute_pending(resident_id: str, pending: dict[str, Any]) -> dict[str, Any
         state.pop("pending_confirmation", None)
         save_state(resident_id, state)
         return _response("The pending action is invalid. Please submit the request again.", "invalid_pending_action")
-    confirmed_arguments = dict(arguments)
+    # Apply the contract again to pending state saved by older app versions.
+    confirmed_arguments = (dict(arguments) if tool_name in MEMORY_ACTIONS
+                           else select_tool_arguments(tool_name, arguments))
     confirmed_arguments["confirmed"] = True
     if pending.get("uncertain"):
         return _reply(resident_id, "The earlier operation may still be running. Check its status before submitting again.",
