@@ -56,8 +56,23 @@ def complete(messages: list[dict[str, str]]) -> tuple[str, int | None]:
         response.raise_for_status()
     except httpx.TimeoutException:
         raise ProviderError("Language service timed out.") from None
-    except (httpx.HTTPError, httpx.InvalidURL):
-        raise ProviderError("Language service request failed.") from None
+    except httpx.HTTPStatusError as error:
+        print("HTTP STATUS:", error.response.status_code)
+        print("API ERROR:", error.response.text[:1000])
+        raise ProviderError(
+            f"API returned HTTP {error.response.status_code}"
+        ) from None
+
+    except httpx.TimeoutException:
+        print("API ERROR: Request timed out")
+        raise ProviderError("Language service timed out.") from None
+
+    except httpx.RequestError as error:
+        print("CONNECTION ERROR TYPE:", type(error).__name__)
+        print("CONNECTION ERROR:", str(error)[:1000])
+        raise ProviderError(
+            f"Connection failed: {type(error).__name__}"
+        ) from None
     try:
         result = Completion.model_validate_json(response.content)
     except ValidationError:
