@@ -1,5 +1,40 @@
 # ServiceMate
 
+## Run the integrated application
+
+From the repository root, create and activate a Python environment, install the
+dependencies, and initialize the synthetic database.
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m database.db
+python -m database.seed
+Copy-Item .env.example .env
+python -m streamlit run app.py
+```
+
+Before launching, fill in the provider key and model in `.env`. The UI loads
+this file automatically. Use `python -m pytest -q` for the offline regression
+suite, including real Streamlit entry-point tests with synthetic data and
+simulated model responses.
+
+The agent retains a partial request and the latest eight turns for follow-ups.
+It retrieves up to ten resident-scoped preferences. Ask “Remember that I prefer
+evening slots” and confirm to save a preference. “What do you remember about me?”
+shows preference IDs. Ask to update or forget a preference by ID, then confirm.
+Updates and deletions clear cached conversation copies of old facts in the same
+database transaction.
+
+Confirmed clubhouse bookings run a bounded availability → booking → details
+sequence. An unavailable slot stops the sequence and asks for another time.
+Transient failures preserve pending confirmation and complaint request IDs for
+retry. A timed-out write requires checking status before another submission.
+
+See [the evaluation guide](docs/evaluation.md) for prompt/model comparisons,
+paired multilingual cases and append-only evidence.
+
 ## Multilingual intent parser
 
 `llm.parse_intent(message, context=None)` accepts English, Hindi and Hinglish

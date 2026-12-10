@@ -60,8 +60,12 @@ def update_memory(resident_id: str, memory_id: int, fact: str, category: str | N
                 "UPDATE memories SET fact = ?, category = ?, updated_at = CURRENT_TIMESTAMP WHERE memory_id = ? AND resident_id = ? AND consent_given = 1",
                 (fact, category, memory_id, resident_id),
             )
+        changed = cursor.rowcount == 1
+        if changed:
+            # Remove cached copies of superseded facts and pending actions atomically.
+            connection.execute("DELETE FROM conversation_state WHERE resident_id = ?", (resident_id,))
         connection.commit()
-        return cursor.rowcount == 1
+        return changed
     finally:
         connection.close()
 
@@ -75,8 +79,11 @@ def delete_memory(resident_id: str, memory_id: int) -> bool:
             "DELETE FROM memories WHERE memory_id = ? AND resident_id = ?",
             (memory_id, resident_id),
         )
+        changed = cursor.rowcount == 1
+        if changed:
+            connection.execute("DELETE FROM conversation_state WHERE resident_id = ?", (resident_id,))
         connection.commit()
-        return cursor.rowcount == 1
+        return changed
     finally:
         connection.close()
 

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pydantic import ValidationError
 
 from . import client
-from .prompts import SYSTEM
+from .prompts import system_prompt
 from .schemas import Extraction, ParsedIntent
 
 SLOT = ("booking_date", "start_time", "end_time")
@@ -19,6 +19,10 @@ REQUIRED = {
     "get_complaint_status": ("resident_id", "complaint_id"),
     "get_pending_dues": ("resident_id",),
     "get_payment_history": ("resident_id",),
+    "save_memory": ("fact", "category"),
+    "update_memory": ("memory_id", "fact"),
+    "delete_memory": ("memory_id",),
+    "recall_memory": (),
 }
 QUESTIONS = {
     "english": ("What would you like help with?", "Could you provide {fields}?"),
@@ -26,9 +30,9 @@ QUESTIONS = {
     "hinglish": ("Aapko kis kaam mein help chahiye?", "Kya aap {fields} bata sakte hain?"),
 }
 HINDI_FIELDS = dict(zip(
-    ("resident_id", *SLOT, "booking_id", "complaint_id", "category", "description"),
+    ("resident_id", *SLOT, "booking_id", "complaint_id", "category", "description", "fact", "memory_id"),
     ("निवासी आईडी", "बुकिंग की तारीख", "शुरू होने का समय", "समाप्ति का समय",
-     "बुकिंग आईडी", "शिकायत आईडी", "शिकायत का प्रकार", "शिकायत का विवरण"), strict=True,
+     "बुकिंग आईडी", "शिकायत आईडी", "शिकायत का प्रकार", "शिकायत का विवरण", "पसंद", "मेमोरी आईडी"), strict=True,
 ))
 
 
@@ -43,7 +47,7 @@ def parse_intent(message: str, context: dict | None = None) -> ParsedIntent:
     payload = {"message": message, "reference_date": context.get("reference_date", today),
                "context": context}
     raw, tokens = client.complete([
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": system_prompt()},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False, allow_nan=False)},
     ])
     try:
@@ -51,10 +55,21 @@ def parse_intent(message: str, context: dict | None = None) -> ParsedIntent:
     except ValidationError:
         raise client.InvalidResponse("Model output failed intent validation.") from None
 
-    resident = extracted.resident_id or context.get("resident_id")
+    previous = context.get("pending_request", {})
+    if previous.get("intent") == extracted.intent:
+        merged = {**previous.get("entities", {}),
+                  **extracted.entities.model_dump(mode="json", exclude_none=True)}
+        try:
+            extracted.entities = type(extracted.entities).model_validate_json(json.dumps(merged))
+        except ValidationError:
+            raise client.InvalidResponse("Follow-up entities failed validation.") from None
+    resident = context.get("resident_id") or extracted.resident_id
     values = {**extracted.entities.model_dump(), "resident_id": resident}
     missing = [field for field in REQUIRED.get(extracted.intent, ()) if not values[field]]
-    confirm = extracted.intent in {"book_clubhouse", "cancel_clubhouse_booking", "raise_complaint"}
+    confirm = extracted.intent in {
+        "book_clubhouse", "cancel_clubhouse_booking", "raise_complaint",
+        "save_memory", "update_memory", "delete_memory",
+    }
     question = extracted.clarification_question
     if extracted.intent == "unsupported":
         action, question = "unsupported", None

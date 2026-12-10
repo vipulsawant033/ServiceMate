@@ -104,3 +104,35 @@ TEST_CASES = [
         "language": "English",
     },
 ]
+
+# Paired meanings provide a controlled English/Hinglish comparison.
+# Dates are interpreted against 2027-01-01 by the evaluation runner.
+PAIRS = [
+    ("Show my dues", "Mere dues dikhao", "get_pending_dues", {}, "standard"),
+    ("Show my payment history", "Meri payment history dikhao", "get_payment_history", {}, "standard"),
+    ("Show booking CB1001", "Booking CB1001 dikhao", "get_booking_details", {"booking_id": "CB1001"}, "standard"),
+    ("Cancel booking CB1001", "Booking CB1001 cancel karo", "cancel_clubhouse_booking", {"booking_id": "CB1001"}, "standard"),
+    ("Show complaint CMP1001 status", "Complaint CMP1001 ka status batao", "get_complaint_status", {"complaint_id": "CMP1001"}, "standard"),
+    ("Is the clubhouse available tomorrow?", "Kal clubhouse available hai kya?", "check_clubhouse_availability",
+     {"booking_date": "2027-01-02"}, "standard"),
+    ("Is the clubhouse free tomorrow evening?", "Kal evening mein clubhouse free hai kya?", "check_clubhouse_availability",
+     {"booking_date": "2027-01-02", "time_of_day": "evening"}, "missing_details"),
+    ("Book clubhouse tomorrow from 4 pm to 6 pm", "Kal 4 pm se 6 pm clubhouse book karo", "book_clubhouse",
+     {"booking_date": "2027-01-02", "start_time": "16:00", "end_time": "18:00"}, "standard"),
+    ("Book the clubhouse", "Clubhouse book karna hai", "book_clubhouse", {}, "missing_details"),
+    ("Cancel my booking", "Meri booking cancel karo", "cancel_clubhouse_booking", {}, "missing_details"),
+    ("What is my complaint status?", "Meri complaint ka status kya hai?", "get_complaint_status", {}, "missing_details"),
+    ("Show my dues and payment history", "Mere dues aur payment history dikhao", "ambiguous", {}, "multiple_requests"),
+    ("Book a slot and raise a complaint", "Slot book karo aur complaint raise karo", "ambiguous", {}, "multiple_requests"),
+    ("I need help", "Mujhe help chahiye", "ambiguous", {}, "ambiguous"),
+    ("Book a flight ticket", "Flight ticket book karo", "unsupported", {}, "unsupported"),
+    ("What do you remember about me?", "Mere baare mein kya yaad hai?", "recall_memory", {}, "memory"),
+]
+
+for index, (english, hinglish, intent, entities, category) in enumerate(PAIRS, start=1):
+    for language, query in (("English", english), ("Hinglish", hinglish)):
+        TEST_CASES.append({
+            "id": f"P{index:02d}-{language}", "pair_id": f"P{index:02d}",
+            "query": query, "language": language, "expected_intent": intent,
+            "expected_entities": entities, "category": category,
+        })
